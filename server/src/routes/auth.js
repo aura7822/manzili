@@ -53,7 +53,14 @@ router.post('/register', loginLimiter, async (req, res) => {
 });
 
 router.post('/login', loginLimiter, async (req, res) => {
-  const { email, password } = parse(z.object({ email: z.string().email(), password: z.string().min(1) }), req.body);
+  const { email, password, role } = parse(
+    z.object({
+      email: z.string().email(),
+      password: z.string().min(1),
+      role: z.enum(['landlord', 'caretaker']).optional(),
+    }),
+    req.body
+  );
 
   const { rows } = await query(
     'SELECT id, email, full_name, role, password_hash FROM users WHERE lower(email) = lower($1) AND is_active = TRUE',
@@ -61,7 +68,7 @@ router.post('/login', loginLimiter, async (req, res) => {
   );
   const user = rows[0];
   const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
-  if (!user || !ok) {
+  if (!user || !ok || (role && role !== user.role && !(role === 'landlord' && user.role === 'admin'))) {
     await logActivity({ category: 'auth', action: 'login_failed', message: `Failed sign-in attempt for ${email}.` });
     throw unauthorized('That email or password is not right. Please try again.');
   }

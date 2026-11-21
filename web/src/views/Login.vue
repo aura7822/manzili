@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Icon from '../components/Icon.vue';
 import Modal from '../components/Modal.vue';
@@ -15,41 +15,39 @@ const password = ref('manzili254');
 const showPassword = ref(false);
 const error = ref(expired ? 'Your session ended. Please sign in again.' : '');
 const busy = ref(false);
-const showPrivacy = ref(false);
+const role = ref('landlord');
 const showRegister = ref(false);
 const registerName = ref('');
 const registerEmail = ref('');
 const registerPassword = ref('');
 const registerError = ref('');
 const registerBusy = ref(false);
-const countdown = ref(15);
-const policyRead = ref(false);
-let countdownTimer = null;
 
-const canSignIn = computed(() => policyRead.value && !busy.value && countdown.value <= 0);
+const canSignIn = computed(() => !busy.value);
 
-function startCountdown() {
-  countdown.value = 15;
-  clearInterval(countdownTimer);
-  countdownTimer = setInterval(() => {
-    countdown.value -= 1;
-    if (countdown.value <= 0) {
-      clearInterval(countdownTimer);
-      countdown.value = 0;
-    }
-  }, 1000);
-}
+onMounted(() => {
+  const username = 'admin@manzili.property';
+  const pass = 'manzili254';
+  email.value = username;
+  password.value = pass;
+});
 
-function openPrivacyPolicy() {
-  showPrivacy.value = true;
-  if (!policyRead.value) startCountdown();
-}
-
-function acceptPrivacyPolicy() {
-  policyRead.value = true;
-  showPrivacy.value = false;
-  clearInterval(countdownTimer);
-  countdown.value = 0;
+async function submit() {
+  if (!email.value || !password.value) {
+    error.value = 'Please enter your email and password.';
+    return;
+  }
+  error.value = '';
+  busy.value = true;
+  try {
+    const { token, user } = await api('/auth/login', { method: 'POST', body: { email: email.value, password: password.value, role: role.value } });
+    setSession(token, user);
+    router.push('/');
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    busy.value = false;
+  }
 }
 
 function openRegister() {
@@ -59,17 +57,16 @@ function openRegister() {
 
 function closeRegister() {
   showRegister.value = false;
-  registerError.value = '';
   registerName.value = '';
   registerEmail.value = '';
   registerPassword.value = '';
+  registerError.value = '';
 }
 
 async function submitRegister() {
   const fullName = registerName.value.trim();
   const emailAddress = registerEmail.value.trim();
   const newPassword = registerPassword.value;
-
   if (!fullName || !emailAddress || !newPassword) {
     registerError.value = 'Please fill in your name, email and password.';
     return;
@@ -78,7 +75,6 @@ async function submitRegister() {
     registerError.value = 'Choose a password with at least 8 characters.';
     return;
   }
-
   registerBusy.value = true;
   registerError.value = '';
   try {
@@ -90,42 +86,6 @@ async function submitRegister() {
     registerError.value = e.message;
   } finally {
     registerBusy.value = false;
-  }
-}
-
-onMounted(() => {
-  const username = 'admin@manzili.property';
-  const pass = 'manzili254';
-  email.value = username;
-  password.value = pass;
-});
-
-onBeforeUnmount(() => clearInterval(countdownTimer));
-
-async function submit() {
-  if (!email.value || !password.value) {
-    error.value = 'Please enter your email and password.';
-    return;
-  }
-  if (!policyRead.value) {
-    error.value = 'Please read and accept the privacy policy before signing in.';
-    openPrivacyPolicy();
-    return;
-  }
-  if (countdown.value > 0) {
-    error.value = `Please wait ${countdown.value} second${countdown.value === 1 ? '' : 's'} before signing in.`;
-    return;
-  }
-  error.value = '';
-  busy.value = true;
-  try {
-    const { token, user } = await api('/auth/login', { method: 'POST', body: { email: email.value, password: password.value } });
-    setSession(token, user);
-    router.push('/');
-  } catch (e) {
-    error.value = e.message;
-  } finally {
-    busy.value = false;
   }
 }
 </script>
@@ -152,12 +112,21 @@ async function submit() {
         </span>
       </label>
 
+      <div v-if="busy" class="banner loading" role="status" aria-live="polite">
+        <span class="loading-dot" aria-hidden="true"></span>
+        Loading database...
+      </div>
+      <div class="role-picker" aria-label="Login role">
+        <button type="button" class="role-option" :class="{ active: role === 'landlord' }" :aria-pressed="role === 'landlord'" @click="role = 'landlord'">Landlord</button>
+        <button type="button" class="role-option" :class="{ active: role === 'caretaker' }" :aria-pressed="role === 'caretaker'" @click="role = 'caretaker'">Caretaker</button>
+      </div>
+
       <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-        <button type="button" class="btn sm" style="flex: 1" @click="openPrivacyPolicy">Privacy policy</button>
-        <button type="button" class="btn sm" style="flex: none; width: 42px;" aria-label="Create landlord account" title="Create landlord account" @click="openRegister">+</button>
+        <button type="button" class="btn sm login-add" aria-label="Create landlord account" title="Create landlord account" @click="openRegister">+</button>
       </div>
       <button class="btn primary block" :class="{ busy }" :disabled="!canSignIn" @click="submit">
-        {{ countdown > 0 ? `Wait ${countdown}s` : 'Sign in' }}
+        <span v-if="busy">Signing in...</span>
+        <span v-else>Sign in</span>
       </button>
     </div>
   </div>
@@ -181,20 +150,6 @@ async function submit() {
       <button class="btn primary" :disabled="registerBusy" @click="submitRegister">
         {{ registerBusy ? 'Creating...' : 'Create account' }}
       </button>
-    </footer>
-  </Modal>
-
-  <Modal v-if="showPrivacy" title="Privacy Policy" @close="showPrivacy = false">
-    <div class="modal-copy">
-      <p><strong>Manzili Mkononi Privacy Policy</strong></p>
-      <p>We collect and use your account details, property information, tenant records, and payment data only to manage rent collection, tenancy records, and property administration.</p>
-      <p>Personal information is kept confidential and is used strictly for operating the property management system, sending payment reminders, and maintaining legal and financial records.</p>
-      <p>Access is restricted to authorised staff members. We do not sell or share tenant personal information with third parties except where required by law or payment processing obligations.</p>
-      <p>By continuing, you confirm that you have read this notice and agree to the processing of data required to operate the system.</p>
-    </div>
-    <footer>
-      <button class="btn" @click="showPrivacy = false">Close</button>
-      <button class="btn primary" :disabled="countdown > 0" @click="acceptPrivacyPolicy">I have read and accept</button>
     </footer>
   </Modal>
 </template>
