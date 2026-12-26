@@ -46,6 +46,18 @@ export function logout(expired = false) {
 
 export const isLoggedIn = () => Boolean(session.token);
 export const canManage = () => ['admin', 'landlord'].includes(session.user?.role);
+const IMPLIED_PERMISSIONS = {
+  'units.create': ['units.view'], 'units.edit': ['units.view'], 'units.delete': ['units.view'], 'units.vacate': ['units.view'],
+  'tenants.create': ['tenants.view', 'units.view'], 'tenants.edit': ['tenants.view'], 'tenants.remind': ['tenants.view'],
+  'pricing.edit': ['pricing.view'], 'broadcast.send': ['broadcast.view'], 'finance.manage': ['dashboard.view'],
+};
+
+export const hasPermission = (permission) => {
+  if (canManage()) return true;
+  const granted = session.user?.permissions ?? [];
+  return granted.includes(permission)
+    || Object.entries(IMPLIED_PERMISSIONS).some(([grant, implied]) => granted.includes(grant) && implied.includes(permission));
+};
 
 export class ApiError extends Error {
   constructor(message, status = 0) {

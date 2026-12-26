@@ -63,7 +63,10 @@ router.post('/login', loginLimiter, async (req, res) => {
   );
 
   const { rows } = await query(
-    'SELECT id, email, full_name, role, password_hash FROM users WHERE lower(email) = lower($1) AND is_active = TRUE',
+    `SELECT u.id, u.email, u.full_name, u.role, u.password_hash,
+            COALESCE(ca.permissions, '[]'::jsonb) AS permissions
+       FROM users u LEFT JOIN caretaker_access ca ON ca.user_id = u.id
+      WHERE lower(u.email) = lower($1) AND u.is_active = TRUE`,
     [email]
   );
   const user = rows[0];
@@ -77,7 +80,7 @@ router.post('/login', loginLimiter, async (req, res) => {
   await logActivity({ category: 'auth', action: 'login', message: `${user.full_name} signed in.`, actorId: user.id });
   res.json({
     token: signStaffToken(user),
-    user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role },
+    user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role, permissions: user.permissions },
   });
 });
 

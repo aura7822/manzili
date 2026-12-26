@@ -3,12 +3,13 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router';
 import AddPropertyModal from '../components/AddPropertyModal.vue';
 import AddUnitModal from '../components/AddUnitModal.vue';
+import CaretakerModal from '../components/CaretakerModal.vue';
 import DatePopover from '../components/DatePopover.vue';
 import Icon from '../components/Icon.vue';
 import Modal from '../components/Modal.vue';
 import PricingModal from '../components/PricingModal.vue';
 import Skeleton from '../components/Skeleton.vue';
-import { ago, api, canManage, initials, kes } from '../api.js';
+import { ago, api, canManage, hasPermission, initials, kes, session } from '../api.js';
 import { HOUSE_TYPES, typeLabel } from '../houseTypes.js';
 import { live } from '../live.js';
 import { notify } from '../toast.js';
@@ -62,8 +63,12 @@ const query = (extra = '') => {
   return `${p.toString()}${extra}`;
 };
 
-const fetchProperties = async () => { properties.value = await api('/properties'); };
-const fetchPricing = async () => { pricing.value = await api('/pricing'); };
+const fetchProperties = async () => {
+  properties.value = hasPermission('properties.view') ? await api('/properties') : [];
+};
+const fetchPricing = async () => {
+  pricing.value = hasPermission('pricing.view') ? await api('/pricing') : [];
+};
 const fetchSummary = async () => { summary.value = await api(`/dashboard/summary?${query()}`); };
 async function fetchFeed() {
   const rows = await api(`/dashboard/live?${query('&limit=15')}`);
@@ -107,7 +112,12 @@ async function reload({ manual = false } = {}) {
 
 onMounted(() => {
   boot();
-  clock = setInterval(() => (now.value = Date.now()), 30000);
+  clock = setInterval(async () => {
+    now.value = Date.now();
+    if (session.user?.role === 'caretaker' && booted.value && !asOf.value) {
+      try { await Promise.all([fetchSummary(), fetchFeed()]); } catch { /* refresh on the next interval */ }
+    }
+  }, 30000);
 });
 onBeforeUnmount(() => { clearInterval(clock); clearInterval(ticker); });
 
@@ -181,6 +191,7 @@ const priceRows = computed(() => {
 /* ---------- dialogs ---------- */
 const showAddProperty = ref(false);
 const showAddUnit = ref(false);
+const showCaretakerModal = ref(false);
 const pricingFor = ref(null);
 
 async function propertySaved(p) {
@@ -251,6 +262,7 @@ async function saveSpend() {
     </div>
     <div class="actions">
       <DatePopover :model-value="asOf" :min="summary?.earliest ?? earliestLocal" :max="summary?.today ?? todayLocal" :disabled="!booted" @update:model-value="setDate" />
+      <button v-if="canManage() && booted" class="btn primary" @click="showCaretakerModal = true">Add caretaker</button>
       <button class="btn" :class="{ spinning: refreshing }" :disabled="!booted" @click="reload({ manual: true })"><Icon name="refresh" :size="18" />Refresh</button>
     </div>
   </header>
@@ -293,7 +305,7 @@ async function saveSpend() {
       <div class="tile s4 kpi accent">
         <div class="label">
           Maintenance spend
-          <button v-if="canManage() && !pastView" class="btn sm" @click="openSpend"><Icon name="edit" :size="14" />Update</button>
+          <button v-if="hasPermission('finance.manage') && !pastView" class="btn sm" @click="openSpend"><Icon name="edit" :size="14" />Update</button>
         </div>
         <div class="value">{{ kes(summary.maintenance_spent) }}</div>
         <div class="hint">Deducted from your net income</div>
@@ -344,7 +356,7 @@ async function saveSpend() {
       </div>
 
       <div class="tile s5 rs2">
-        <h2>Payments <span class="live-badge" :class="{ off: pastView || !live.connected }"><i class="dot" />{{ pastView ? 'History' : live.connected ? 'Live' : 'Offline' }}</span></h2>
+        <h2>Payments <span class="live-badge" :class="{ off: pastView || !live.connected || session.user?.role === 'caretaker' }"><i class="dot" />{{ pastView ? 'History' : session.user?.role === 'caretaker' ? 'Auto refresh' : live.connected ? 'Live' : 'Offline' }}</span></h2>
         <p class="muted" style="margin-top: -.4rem"><small>Shows each time a tenant pays rent.</small></p>
         <div v-if="!feed.length" class="empty"><strong>No payments yet</strong>New payments will appear here the moment they arrive.</div>
         <TransitionGroup v-else name="feed" tag="div" class="feed">
@@ -362,7 +374,7 @@ async function saveSpend() {
       <div class="tile s7">
         <h2>
           Houses by type
-          <button v-if="canManage() && !pastView" class="btn sm" @click="showAddUnit = true"><Icon name="plus" :size="14" />Add house</button>
+          <button v-if="hasPermission('units.create') && !pastView" class="btn sm" @click="showAddUnit = true"><Icon name="plus" :size="14" />Add house</button>
         </h2>
         <div v-if="!typeRows.length" class="empty"><strong>No houses yet</strong>Add a house to start tracking occupancy.</div>
         <template v-else>
@@ -384,13 +396,13 @@ async function saveSpend() {
             <div><strong>{{ r.label }}</strong><small v-if="r.floors.length" style="display: block" class="muted">{{ r.floors.map((f) => `Floor ${f.floor_number}: ${kes(f.monthly_rent)}`).join(' &middot; ') }}</small></div>
             <strong>{{ r.general !== null ? kes(r.general) : 'Floor prices only' }}</strong>
           </div>
-          <button v-if="canManage() && !pastView" class="btn" style="margin-top: 14px" @click="pricingFor = activeProperty"><Icon name="tag" :size="16" />Edit prices</button>
+          <button v-if="hasPermission('pricing.edit') && !pastView" class="btn" style="margin-top: 14px" @click="pricingFor = activeProperty"><Icon name="tag" :size="16" />Edit prices</button>
         </template>
         <template v-else>
           <div v-if="!properties.length" class="empty"><strong>No properties yet</strong>Add a property to set its prices.</div>
           <div v-for="p in properties" :key="p.id" class="price-row">
             <div><strong>{{ p.name }}</strong><small style="display: block" class="muted">{{ rulesFor(p.id).length }} price{{ rulesFor(p.id).length === 1 ? '' : 's' }} set</small></div>
-            <button v-if="canManage() && !pastView" class="btn sm" @click="pricingFor = p"><Icon name="tag" :size="15" />Edit prices</button>
+            <button v-if="hasPermission('pricing.edit') && !pastView" class="btn sm" @click="pricingFor = p"><Icon name="tag" :size="15" />Edit prices</button>
           </div>
         </template>
       </div>
@@ -405,7 +417,8 @@ async function saveSpend() {
   </template>
 
   <AddPropertyModal v-if="showAddProperty" @close="showAddProperty = false" @saved="propertySaved" />
-  <AddUnitModal v-if="showAddUnit" :properties="properties" :property-id="propertyId" @close="showAddUnit = false" @saved="unitSaved" @add-property="showAddUnit = false; showAddProperty = true" />
+  <CaretakerModal v-if="showCaretakerModal" @close="showCaretakerModal = false" />
+  <AddUnitModal v-if="showAddUnit" :properties="properties" :property-id="propertyId" :allow-add-property="canManage()" :allow-edit-tenant="hasPermission('tenants.edit')" @close="showAddUnit = false" @saved="unitSaved" @add-property="showAddUnit = false; showAddProperty = true" />
   <PricingModal v-if="pricingFor" :property="pricingFor" :rules="rulesFor(pricingFor.id)" @close="pricingFor = null" @saved="pricesSaved" />
 
   <Modal v-if="spendOpen" title="Update maintenance spend" @close="spendOpen = false">

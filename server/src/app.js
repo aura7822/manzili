@@ -8,6 +8,7 @@ import { config } from './config.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { requireAuth } from './middleware/auth.js';
 import authRoutes from './routes/auth.js';
+import caretakerRoutes from './routes/caretakers.js';
 import archiveRoutes from './routes/archives.js';
 import broadcastRoutes from './routes/broadcast.js';
 import dashboardRoutes from './routes/dashboard.js';
@@ -58,6 +59,7 @@ export function createApp() {
   // Everything below requires a staff login.
   app.use('/api', requireAuth);
   app.use('/api', dashboardRoutes);
+  app.use('/api', caretakerRoutes);
   app.use('/api', unitRoutes);
   app.use('/api', pricingRoutes);
   app.use('/api', tenantRoutes);

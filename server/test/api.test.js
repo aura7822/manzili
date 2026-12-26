@@ -716,11 +716,39 @@ describe('access control', () => {
     assert.equal(broadcast.status, 400); // no tenants in scope, so nothing is sent
   });
 
-  it('lets caretakers read but not change anything sensitive', async () => {
-    const t = await login(api.call, 'care@test.com');
-    const c = { token: t };
+  it('defaults caretakers to no access and limits configured permissions to assigned properties', async () => {
+    let c = { token: await login(api.call, 'care@test.com') };
+    assert.equal((await api.call('GET', '/api/tenants', c)).status, 403);
+    assert.equal((await api.call('GET', '/api/units/overview', c)).status, 403);
+
+    const landlordToken = await login(api.call, 'landlord@test.com');
+    const foreign = await api.call('POST', '/api/properties', { token: landlordToken, body: { name: 'Other Landlord Home', address: 'Private Rd' } });
+    assert.equal(foreign.status, 201);
+    ctx.foreignPropertyId = foreign.data.id;
+
+    const forbiddenAssignment = await api.call('POST', '/api/caretakers', {
+      token: landlordToken,
+      body: { full_name: 'Untrusted Caretaker', email: 'untrusted@test.com', password: 'secure-pass-1', property_ids: [ctx.propertyId], permissions: ['units.view'] },
+    });
+    assert.equal(forbiddenAssignment.status, 404);
+
+    const created = await api.call('POST', '/api/caretakers', {
+      ...auth(),
+      body: {
+        full_name: 'Assigned Caretaker', email: 'assigned-care@test.com', password: 'secure-pass-1',
+        property_ids: [ctx.propertyId], permissions: ['properties.view', 'units.view', 'tenants.view', 'dashboard.view'],
+      },
+    });
+    assert.equal(created.status, 201);
+    const listed = await api.call('GET', '/api/caretakers', auth());
+    assert.ok(listed.data.some((person) => person.id === created.data.id && person.permissions.includes('tenants.view')));
+
+    c = { token: await login(api.call, 'assigned-care@test.com') };
+    const visibleProperties = await api.call('GET', '/api/properties', c);
+    assert.deepEqual(visibleProperties.data.map((p) => p.id), [ctx.propertyId]);
     assert.equal((await api.call('GET', '/api/tenants', c)).status, 200);
     assert.equal((await api.call('GET', '/api/units/overview', c)).status, 200);
+    assert.equal((await api.call('GET', `/api/dashboard/summary?property_id=${ctx.foreignPropertyId}`, c)).data.total_units, 0);
     for (const [method, path, body] of [
       ['POST', `/api/units/${ctx.a1}/vacate`], ['POST', '/api/broadcast/send', { message: 'x' }],
       ['GET', '/api/logs'], ['GET', '/api/archives'], ['POST', `/api/tenants/${ctx.janeId}/remind`],
@@ -729,5 +757,15 @@ describe('access control', () => {
       const res = await api.call(method, path, { ...c, body });
       assert.equal(res.status, 403, `${method} ${path}`);
     }
+
+    const updated = await api.call('PATCH', `/api/caretakers/${created.data.id}`, {
+      ...auth(), body: { property_ids: [ctx.propertyId], permissions: ['properties.view', 'units.view', 'tenants.view', 'dashboard.view', 'finance.manage'] },
+    });
+    assert.equal(updated.status, 200);
+    const spend = await api.call('PUT', '/api/dashboard/maintenance-spend', { ...c, body: { property_id: ctx.propertyId, amount: '1' } });
+    assert.equal(spend.status, 200);
+
+    assert.equal((await api.call('DELETE', `/api/caretakers/${created.data.id}`, auth())).status, 200);
+    assert.equal((await api.call('GET', '/api/tenants', c)).status, 401);
   });
 });

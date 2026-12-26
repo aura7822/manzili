@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db.js';
-import { requireRole } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/auth.js';
 import { parse } from '../util/validate.js';
 
 const router = Router();
 
 export const LOG_CATEGORIES = ['mpesa', 'payment', 'tenant', 'unit', 'message', 'broadcast', 'finance', 'auth', 'system'];
 
-router.get('/logs', requireRole('admin', 'landlord'), async (req, res) => {
+router.get('/logs', requirePermission('logs.view'), async (req, res) => {
   const q = parse(
     z.object({
       category: z.enum(LOG_CATEGORIES).optional(),
@@ -25,6 +25,10 @@ router.get('/logs', requireRole('admin', 'landlord'), async (req, res) => {
     // Landlords see activity for their own properties and their own actions.
     params.push(req.user.id);
     where.push(`(a.actor_id = $${params.length} OR a.property_id IN (SELECT id FROM properties WHERE owner_id = $${params.length}))`);
+  }
+  if (req.user.role === 'caretaker') {
+    params.push(req.user.id);
+    where.push(`a.property_id IN (SELECT property_id FROM caretaker_properties WHERE user_id = $${params.length})`);
   }
   if (q.category) { params.push(q.category); where.push(`a.category = $${params.length}`); }
   if (q.q) { params.push(`%${q.q}%`); where.push(`a.message ILIKE $${params.length}`); }

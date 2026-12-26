@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { query } from '../db.js';
-import { requireRole } from '../middleware/auth.js';
+import { requireAnyPermission, requirePermission, requireRole } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
 import { vacateUnit } from '../services/tenancy.js';
 import { badRequest, notFound } from '../util/errors.js';
@@ -19,7 +19,7 @@ const slugify = (s) =>
   s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'property';
 
 /* ---------- properties ---------- */
-router.get('/properties', async (req, res) => {
+router.get('/properties', requireAnyPermission('properties.view', 'dashboard.view', 'units.view', 'tenants.view', 'pricing.view'), async (req, res) => {
   const params = [];
   const scope = propertyScope(req.user, params);
   const { rows } = await query(
@@ -96,7 +96,7 @@ router.delete('/properties/:id', manage, async (req, res) => {
   res.json({ deleted: true, id: rows[0].id, name: rows[0].name });
 });
 
-router.get('/properties/:id/qr', async (req, res) => {
+router.get('/properties/:id/qr', requireAnyPermission('properties.view', 'dashboard.view', 'units.view', 'tenants.view', 'pricing.view'), async (req, res) => {
   const q = parse(
     z.object({
       unit_type: z.enum(HOUSE_TYPES).optional(),
@@ -129,7 +129,7 @@ const unitBody = z.object({
   monthly_rent: money.optional(), // when omitted, the price you set for this property/type/floor is used
 });
 
-router.get('/units/overview', async (req, res) => {
+router.get('/units/overview', requirePermission('units.view'), async (req, res) => {
   const q = parse(
     z.object({
       property_id: uuid.optional(),
@@ -167,7 +167,7 @@ router.get('/units/overview', async (req, res) => {
   res.json(rows);
 });
 
-router.post('/units', manage, async (req, res) => {
+router.post('/units', requirePermission('units.create'), async (req, res) => {
   const b = parse(unitBody, req.body);
   const params = [b.property_id];
   const scope = propertyScope(req.user, params);
@@ -188,7 +188,7 @@ router.post('/units', manage, async (req, res) => {
   res.status(201).json(rows[0]);
 });
 
-router.patch('/units/:id', manage, async (req, res) => {
+router.patch('/units/:id', requirePermission('units.edit'), async (req, res) => {
   await assertUnitAccess(req.user, req.params.id);
   const b = parse(unitBody.omit({ property_id: true }).partial(), req.body);
   const { text, params } = buildUpdate('units', b, req.params.id);
@@ -196,7 +196,7 @@ router.patch('/units/:id', manage, async (req, res) => {
   res.json(rows[0]);
 });
 
-router.delete('/units/:id', manage, async (req, res) => {
+router.delete('/units/:id', requirePermission('units.delete'), async (req, res) => {
   await assertUnitAccess(req.user, req.params.id);
 
   const hasLease = await query(`SELECT 1 FROM leases WHERE unit_id = $1 LIMIT 1`, [req.params.id]);
@@ -207,7 +207,7 @@ router.delete('/units/:id', manage, async (req, res) => {
 });
 
 /** Mark a house vacant, archive the tenant for 60 days and erase their details. */
-router.post('/units/:id/vacate', manage, async (req, res) => {
+router.post('/units/:id/vacate', requirePermission('units.vacate'), async (req, res) => {
   const r = await vacateUnit(req.user, req.params.id);
   res.json({
     unit_number: r.unit_number,

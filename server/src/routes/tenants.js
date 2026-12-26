@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTx } from '../db.js';
-import { requireRole } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
 import { sendInvoiceReminder } from '../services/notifications.js';
 import { onboardTenant } from '../services/tenancy.js';
@@ -12,7 +12,6 @@ import { buildUpdate, propertyScope } from '../util/sql.js';
 import { isoDate, money, parse, uuid } from '../util/validate.js';
 
 const router = Router();
-const manage = requireRole('admin', 'landlord');
 
 /**
  * Active tenants with their house, current rent status and deposit.
@@ -72,7 +71,7 @@ export async function findTenants(user, { q, status, deposit, unit_type, floor, 
   return rows;
 }
 
-router.get('/tenants', async (req, res) => {
+router.get('/tenants', requirePermission('tenants.view'), async (req, res) => {
   const q = parse(
     z.object({
       q: z.string().trim().max(100).optional(),
@@ -104,7 +103,7 @@ const needsEmail = (channel, email) => {
 };
 
 /** Add a tenant to a vacant house (sets the house type, starts rent billing, records the deposit). */
-router.post('/tenants', manage, async (req, res) => {
+router.post('/tenants', requirePermission('tenants.create'), async (req, res) => {
   const b = cleanPhone(
     parse(
       tenantFields.extend({
@@ -124,7 +123,7 @@ router.post('/tenants', manage, async (req, res) => {
   res.status(201).json({ id: tenant.id, full_name: tenant.full_name, unit_number: unit.unit_number });
 });
 
-router.patch('/tenants/:id', manage, async (req, res) => {
+router.patch('/tenants/:id', requirePermission('tenants.edit'), async (req, res) => {
   const body = parse(
     tenantFields.partial().extend({ deposit_amount: money.optional(), deposit_paid: z.boolean().optional() }),
     req.body
@@ -171,7 +170,7 @@ router.patch('/tenants/:id', manage, async (req, res) => {
 });
 
 /** Send a rent reminder. Only possible while rent is unpaid. */
-router.post('/tenants/:id/remind', manage, async (req, res) => {
+router.post('/tenants/:id/remind', requirePermission('tenants.remind'), async (req, res) => {
   const [t] = await findTenants(req.user, { ids: [req.params.id] });
   if (!t) throw notFound('We could not find that tenant.');
   if (!t.invoice_id || t.rent_status === 'paid' || t.rent_status === 'none') {

@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { query } from '../db.js';
-import { requireRole } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/auth.js';
 import { purgeExpired } from '../services/tenancy.js';
 import { propertyScope } from '../util/sql.js';
 
 const router = Router();
 
-router.get('/archives', requireRole('admin', 'landlord'), async (req, res) => {
+router.get('/archives', requirePermission('archives.view'), async (req, res) => {
   await purgeExpired(); // expired records disappear even if the nightly job has not run yet
 
   const params = [];

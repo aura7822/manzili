@@ -7,7 +7,7 @@ import Icon from '../components/Icon.vue';
 import Modal from '../components/Modal.vue';
 import Pill from '../components/Pill.vue';
 import Skeleton from '../components/Skeleton.vue';
-import { api, canManage, fmtDate, kes } from '../api.js';
+import { api, canManage, fmtDate, hasPermission, kes } from '../api.js';
 import { findPrice, HOUSE_TYPES } from '../houseTypes.js';
 import { live } from '../live.js';
 import { notify } from '../toast.js';
@@ -61,7 +61,7 @@ watch(() => live.tick, () => load());
 
 onMounted(async () => {
   await load({ silent: false });
-  if (route.query.unit && canManage()) {
+  if (route.query.unit && hasPermission('tenants.create') && hasPermission('units.view')) {
     await openAdd(String(route.query.unit));
     router.replace({ query: {} });
   }
@@ -121,7 +121,7 @@ function onTypeChange() {
 
 async function loadChoices() {
   [vacant.value, properties.value, prices.value] = await Promise.all([
-    api('/units/overview?status=vacant'), api('/properties'), api('/pricing'),
+    api('/units/overview?status=vacant'), api('/properties'), hasPermission('pricing.view') ? api('/pricing') : Promise.resolve([]),
   ]);
 }
 
@@ -230,7 +230,7 @@ async function saveEdit() {
       <h1>Tenants</h1>
       <p class="sub">Who lives where, whether rent and deposit are paid.</p>
     </div>
-    <div v-if="canManage()" class="actions">
+    <div v-if="hasPermission('tenants.create')" class="actions">
       <button class="btn primary" @click="openAdd()"><Icon name="plus" :size="16" />Add tenant</button>
     </div>
   </header>
@@ -255,7 +255,7 @@ async function saveEdit() {
     <Skeleton v-if="loading" :rows="6" :cols="6" />
     <div v-else class="table-wrap">
       <table class="stack">
-        <thead><tr><th>Tenant</th><th>Property</th><th>House</th><th>Rent status</th><th>Deposit</th><th>Date added</th><th v-if="canManage()" /></tr></thead>
+        <thead><tr><th>Tenant</th><th>Property</th><th>House</th><th>Rent status</th><th>Deposit</th><th>Date added</th><th v-if="hasPermission('tenants.edit') || hasPermission('tenants.remind')" /></tr></thead>
         <tbody>
           <tr v-for="t in tenants" :key="t.id">
             <td data-label="Tenant"><strong>{{ t.full_name }}</strong><small>{{ t.phone }}</small></td>
@@ -270,17 +270,17 @@ async function saveEdit() {
               <span v-else class="muted">None</span>
             </td>
             <td data-label="Date added">{{ fmtDate(t.created_at) }}</td>
-            <td v-if="canManage()" class="cell-actions">
+            <td v-if="hasPermission('tenants.edit') || hasPermission('tenants.remind')" class="cell-actions">
               <div class="row-actions">
-                <button class="btn sm icon-btn" aria-label="Edit tenant" title="Edit details" @click="openEdit(t)"><Icon name="edit" :size="15" /></button>
-                <button class="btn sm primary" :class="{ busy: reminding === t.id }" :disabled="!canRemind(t) || reminding === t.id" :title="remindTitle(t)" @click="remind(t)">
+                <button v-if="hasPermission('tenants.edit')" class="btn sm icon-btn" aria-label="Edit tenant" title="Edit details" @click="openEdit(t)"><Icon name="edit" :size="15" /></button>
+                <button v-if="hasPermission('tenants.remind')" class="btn sm primary" :class="{ busy: reminding === t.id }" :disabled="!canRemind(t) || reminding === t.id" :title="remindTitle(t)" @click="remind(t)">
                   <Icon name="bell" :size="15" />Send reminder
                 </button>
               </div>
             </td>
           </tr>
           <tr v-if="!tenants.length">
-            <td :colspan="canManage() ? 7 : 6" class="empty cell-empty">
+            <td :colspan="(hasPermission('tenants.edit') || hasPermission('tenants.remind')) ? 7 : 6" class="empty cell-empty">
               <template v-if="q || status"><strong>No tenants match</strong>Try clearing the search or filter.</template>
               <template v-else><strong>No tenants yet</strong>Add your first tenant to start tracking rent.</template>
             </td>
@@ -295,11 +295,11 @@ async function saveEdit() {
 
     <div v-if="!properties.length" class="banner info row">
       <span>You have no properties yet.</span>
-      <button class="btn sm" @click="showAddProperty = true">Add property</button>
+      <button v-if="canManage()" class="btn sm" @click="showAddProperty = true">Add property</button>
     </div>
     <div v-else-if="!housesHere.length" class="banner info row">
       <span>There is no vacant house in this property.</span>
-      <button class="btn sm" @click="showAddUnit = true"><Icon name="plus" :size="14" />Add house</button>
+      <button v-if="hasPermission('units.create')" class="btn sm" @click="showAddUnit = true"><Icon name="plus" :size="14" />Add house</button>
     </div>
 
     <div class="form-grid">
@@ -318,7 +318,7 @@ async function saveEdit() {
       </label>
       <label class="field">Monthly rent (KES) <input v-model="form.rent_amount" inputmode="decimal" @input="rentTouched = true" /></label>
     </div>
-    <p v-if="housesHere.length" style="margin-top: -6px"><button class="btn sm" @click="showAddUnit = true"><Icon name="plus" :size="14" />Add house</button> <small class="muted">Rent fills in from your price list for the property, type and floor.</small></p>
+    <p v-if="housesHere.length" style="margin-top: -6px"><button v-if="hasPermission('units.create')" class="btn sm" @click="showAddUnit = true"><Icon name="plus" :size="14" />Add house</button> <small class="muted">Rent fills in from your price list for the property, type and floor.</small></p>
 
     <h2 style="margin-top: 10px">Tenant</h2>
     <div class="form-grid">
@@ -384,5 +384,5 @@ async function saveEdit() {
   </Modal>
 
   <AddPropertyModal v-if="showAddProperty" @close="showAddProperty = false" @saved="propertySaved" />
-  <AddUnitModal v-if="showAddUnit" :properties="properties" :property-id="form.property_id" @close="showAddUnit = false" @saved="houseSaved" @add-property="showAddUnit = false; showAddProperty = true" />
+  <AddUnitModal v-if="showAddUnit" :properties="properties" :property-id="form.property_id" :allow-add-property="canManage()" @close="showAddUnit = false" @saved="houseSaved" @add-property="showAddUnit = false; showAddProperty = true" />
 </template>

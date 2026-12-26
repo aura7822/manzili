@@ -7,7 +7,7 @@ import Icon from '../components/Icon.vue';
 import Modal from '../components/Modal.vue';
 import Pill from '../components/Pill.vue';
 import Skeleton from '../components/Skeleton.vue';
-import { api, canManage, fmtDate, kes } from '../api.js';
+import { api, canManage, fmtDate, hasPermission, kes } from '../api.js';
 import { findPrice, HOUSE_TYPES } from '../houseTypes.js';
 import { live } from '../live.js';
 import { notify } from '../toast.js';
@@ -44,7 +44,9 @@ async function load({ silent = true } = {}) {
   if (q.value) qs.set('q', q.value);
   if (propertyFilter.value) qs.set('property_id', propertyFilter.value);
   try {
-    [units.value, properties.value, pricing.value] = await Promise.all([api(`/units/overview?${qs}`), api('/properties'), api('/pricing')]);
+    [units.value, properties.value, pricing.value] = await Promise.all([
+      api(`/units/overview?${qs}`), api('/properties'), hasPermission('pricing.view') ? api('/pricing') : Promise.resolve([]),
+    ]);
   } catch (e) {
     notify.error(e.message);
   } finally {
@@ -211,9 +213,9 @@ const addTenant = (u) => router.push({ path: '/tenants', query: { unit: u.id } }
       <h1>Units</h1>
       <p class="sub">See which houses are occupied or vacant, and who lives where.</p>
     </div>
-    <div v-if="canManage()" class="actions">
-      <button class="btn" @click="openPropertyAdd()"><Icon name="plus" :size="16" />Property</button>
-      <button class="btn primary" @click="openUnitAdd()"><Icon name="plus" :size="16" />House</button>
+    <div v-if="canManage() || hasPermission('units.create')" class="actions">
+      <button v-if="canManage()" class="btn" @click="openPropertyAdd()"><Icon name="plus" :size="16" />Property</button>
+      <button v-if="hasPermission('units.create')" class="btn primary" @click="openUnitAdd()"><Icon name="plus" :size="16" />House</button>
     </div>
   </header>
 
@@ -258,7 +260,7 @@ const addTenant = (u) => router.push({ path: '/tenants', query: { unit: u.id } }
     <div v-else class="table-wrap">
       <table class="stack">
         <thead>
-          <tr><th>Status</th><th>Property</th><th>House</th><th>Floor</th><th>Type</th><th class="num">Rent</th><th>Deposit</th><th>Tenant</th><th>Phone</th><th>ID no.</th><th>Since</th><th>Tenure</th><th v-if="canManage()" /></tr>
+          <tr><th>Status</th><th>Property</th><th>House</th><th>Floor</th><th>Type</th><th class="num">Rent</th><th>Deposit</th><th>Tenant</th><th>Phone</th><th>ID no.</th><th>Since</th><th>Tenure</th><th v-if="hasPermission('units.edit') || hasPermission('units.delete') || hasPermission('units.vacate') || hasPermission('tenants.create')" /></tr>
         </thead>
         <tbody>
           <tr v-for="u in shown" :key="u.id">
@@ -277,17 +279,17 @@ const addTenant = (u) => router.push({ path: '/tenants', query: { unit: u.id } }
             <td data-label="ID no.">{{ u.national_id ?? '-' }}</td>
             <td data-label="Since">{{ u.lease_start ? fmtDate(u.lease_start) : '-' }}</td>
             <td data-label="Tenure">{{ tenure(u) }}</td>
-            <td v-if="canManage()" class="cell-actions">
+            <td v-if="hasPermission('units.edit') || hasPermission('units.delete') || hasPermission('units.vacate') || hasPermission('tenants.create')" class="cell-actions">
               <div class="row-actions">
-                <button class="btn sm icon-btn" aria-label="Edit house" title="Edit house" @click="openUnitEdit(u)"><Icon name="edit" :size="15" /></button>
-                <button class="btn sm icon-btn danger" aria-label="Delete house" title="Delete house" @click="deletingUnit = u"><Icon name="trash" :size="15" /></button>
-                <button v-if="u.status === 'occupied'" class="btn sm danger" @click="vacating = u"><Icon name="logout" :size="15" />Vacate</button>
-                <button v-else-if="u.status === 'vacant'" class="btn sm" @click="addTenant(u)"><Icon name="plus" :size="15" />Add tenant</button>
+                <button v-if="hasPermission('units.edit')" class="btn sm icon-btn" aria-label="Edit house" title="Edit house" @click="openUnitEdit(u)"><Icon name="edit" :size="15" /></button>
+                <button v-if="hasPermission('units.delete')" class="btn sm icon-btn danger" aria-label="Delete house" title="Delete house" @click="deletingUnit = u"><Icon name="trash" :size="15" /></button>
+                <button v-if="u.status === 'occupied' && hasPermission('units.vacate')" class="btn sm danger" @click="vacating = u"><Icon name="logout" :size="15" />Vacate</button>
+                <button v-else-if="u.status === 'vacant' && hasPermission('tenants.create') && hasPermission('units.view')" class="btn sm" @click="addTenant(u)"><Icon name="plus" :size="15" />Add tenant</button>
               </div>
             </td>
           </tr>
           <tr v-if="!shown.length">
-            <td :colspan="canManage() ? 13 : 12" class="empty cell-empty">
+            <td :colspan="(hasPermission('units.edit') || hasPermission('units.delete') || hasPermission('units.vacate') || hasPermission('tenants.create')) ? 13 : 12" class="empty cell-empty">
               <template v-if="!properties.length"><strong>No properties yet</strong>Add your first property, then its houses.</template>
               <template v-else-if="tab === 'vacant'"><strong>No vacant houses</strong>Every house is currently occupied.</template>
               <template v-else><strong>Nothing to show</strong>Try a different search or filter.</template>
@@ -299,7 +301,7 @@ const addTenant = (u) => router.push({ path: '/tenants', query: { unit: u.id } }
   </div>
 
   <AddPropertyModal v-if="showProperty || editingProperty" :property="editingProperty" @close="showProperty = false; editingProperty = null" @saved="propertySaved" />
-  <AddUnitModal v-if="showUnit || editingUnit" :properties="properties" :property-id="propertyFilter" :unit="editingUnit" @close="showUnit = false; editingUnit = null" @saved="unitSaved" @add-property="showUnit = false; editingUnit = null; showProperty = true" />
+  <AddUnitModal v-if="showUnit || editingUnit" :properties="properties" :property-id="propertyFilter" :unit="editingUnit" :allow-add-property="canManage()" :allow-edit-tenant="hasPermission('tenants.edit')" @close="showUnit = false; editingUnit = null" @saved="unitSaved" @add-property="showUnit = false; editingUnit = null; showProperty = true" />
 
   <Modal v-if="qrDraft" :title="`Generate QR for ${qrDraft.property.name}`" @close="qrDraft = null">
     <div class="form-grid">

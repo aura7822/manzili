@@ -1,10 +1,6 @@
 import { query } from '../db.js';
 import { badRequest, notFound } from './errors.js';
 
-/**
- * Build a parameterised UPDATE from an already-validated object.
- * Column names come from our own zod schemas, never from raw user input.
- */
 export function buildUpdate(table, data, id) {
   const keys = Object.keys(data).filter((k) => data[k] !== undefined);
   if (keys.length === 0) throw badRequest('Nothing to update');
@@ -15,12 +11,14 @@ export function buildUpdate(table, data, id) {
 
 /**
  * Returns a SQL condition limiting rows to properties the user may see.
- * Landlords only see their own properties; admins and caretakers see all.
+ * Landlords see owned properties, caretakers see explicitly assigned properties,
+ * and admins see everything.
  */
 export function propertyScope(user, params, alias = 'p') {
-  if (user.role !== 'landlord') return 'TRUE';
+  if (user.role === 'admin') return 'TRUE';
   params.push(user.id);
-  return `${alias}.owner_id = $${params.length}`;
+  if (user.role === 'landlord') return `${alias}.owner_id = $${params.length}`;
+  return `EXISTS (SELECT 1 FROM caretaker_properties cp WHERE cp.user_id = $${params.length} AND cp.property_id = ${alias}.id)`;
 }
 
 /** Throws 404 unless the unit exists and the user may see its property. */

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireRole } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
 import { notifyTenant } from '../services/notifications.js';
 import { badRequest } from '../util/errors.js';
@@ -12,7 +12,6 @@ import { findTenants } from './tenants.js';
 const MAX_RECIPIENTS = 500;
 
 const router = Router();
-router.use('/broadcast', requireRole('admin', 'landlord'));
 
 const filters = z.object({
   unit_type: z.enum(HOUSE_TYPES).optional(),
@@ -27,7 +26,7 @@ const target = z.object({ filters: filters.default({}), tenant_ids: z.array(uuid
 
 const recipientsFor = (user, { filters: f, tenant_ids: ids }) => findTenants(user, { ...f, ids });
 
-router.post('/broadcast/preview', async (req, res) => {
+router.post('/broadcast/preview', requirePermission('broadcast.view'), async (req, res) => {
   const target_ = parse(target, req.body ?? {});
   const list = await recipientsFor(req.user, target_);
   res.json({
@@ -40,7 +39,7 @@ router.post('/broadcast/preview', async (req, res) => {
   });
 });
 
-router.post('/broadcast/send', async (req, res) => {
+router.post('/broadcast/send', requirePermission('broadcast.send'), async (req, res) => {
   const { message, ...target_ } = parse(target.extend({ message: z.string().trim().min(1).max(600) }), req.body);
   const f = target_.filters;
 

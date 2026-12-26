@@ -9,6 +9,8 @@ const props = defineProps({
   properties: { type: Array, required: true },
   propertyId: { type: String, default: '' },
   unit: { type: Object, default: null },
+  allowAddProperty: Boolean,
+  allowEditTenant: Boolean,
 });
 const emit = defineEmits(['close', 'saved', 'add-property']);
 
@@ -106,7 +108,7 @@ async function save() {
     <div v-if="error" class="banner error" role="alert">{{ error }}</div>
     <div v-if="noProperty" class="banner info row">
       <span>You need a property before you can add houses.</span>
-      <button class="btn sm" @click="emit('add-property')">Add property</button>
+      <button v-if="allowAddProperty" class="btn sm" @click="emit('add-property')">Add property</button>
     </div>
     <label v-if="properties.length" class="field">Property
       <select v-model="form.property_id" :disabled="isEdit"><option v-for="p in properties" :key="p.id" :value="p.id">{{ p.name }}</option></select>
@@ -119,7 +121,7 @@ async function save() {
       <label class="field">House number <input v-model="form.unit_number" placeholder="e.g. A1" /></label>
       <label class="field">Monthly rent (KES) <input v-model="form.monthly_rent" inputmode="decimal" @input="rentTouched = true" /></label>
     </div>
-    <div v-if="isEdit && form.tenant_id" class="form-grid" style="margin-top: 10px">
+    <div v-if="isEdit && form.tenant_id && allowEditTenant" class="form-grid" style="margin-top: 10px">
       <label class="field">Tenant name <input v-model="form.tenant_name" placeholder="Current tenant" /></label>
       <label class="field">Tenant phone <input v-model="form.tenant_phone" inputmode="tel" placeholder="0712 345 678" /></label>
     </div>

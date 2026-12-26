@@ -11,8 +11,8 @@ const css = readFileSync(`${process.cwd()}/src/styles.css`, 'utf8');
 
 const routes = ['/', '/units', '/tenants', '/broadcast', '/archives', '/logs'].map((path) => ({ path, component: { template: '<div>page</div>' } }));
 
-async function renderApp(role) {
-  setSession('token', { id: 'u1', full_name: 'Test User', role });
+async function renderApp(role, permissions = role === 'caretaker' ? ['dashboard.view', 'units.view', 'tenants.view'] : []) {
+  setSession('token', { id: 'u1', full_name: 'Test User', role, permissions });
   const router = createRouter({ history: createMemoryHistory(), routes });
   router.push('/');
   await router.isReady();
@@ -47,6 +47,12 @@ describe('app shell', () => {
   it('hides sensitive sections from caretakers', async () => {
     const w = await renderApp('caretaker');
     expect(w.findAll('.rail nav a').map((a) => a.text())).toEqual(['Control Panel', 'Units', 'Tenants']);
+    w.unmount();
+  });
+
+  it('shows caretakers only the sections granted by their landlord', async () => {
+    const w = await renderApp('caretaker', ['units.view']);
+    expect(w.findAll('.rail nav a').map((a) => a.text())).toEqual(['Units']);
     w.unmount();
   });
 });

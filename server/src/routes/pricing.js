@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTx } from '../db.js';
-import { requireRole } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
 import { lookupRent } from '../services/pricing.js';
 import { badRequest, notFound } from '../util/errors.js';
@@ -12,7 +12,7 @@ import { money, parse, uuid } from '../util/validate.js';
 const router = Router();
 
 /** Every price the user has set, for the properties they can see. */
-router.get('/pricing', async (req, res) => {
+router.get('/pricing', requirePermission('pricing.view'), async (req, res) => {
   const params = [];
   const scope = propertyScope(req.user, params);
   const { rows } = await query(
@@ -26,7 +26,7 @@ router.get('/pricing', async (req, res) => {
 });
 
 /** The rent that applies to a property + house type + floor (used to auto-fill forms). */
-router.get('/pricing/lookup', async (req, res) => {
+router.get('/pricing/lookup', requirePermission('pricing.view'), async (req, res) => {
   const q = parse(
     z.object({ property_id: uuid, unit_type: z.enum(HOUSE_TYPES), floor: z.coerce.number().int().default(0) }),
     req.query
@@ -39,7 +39,7 @@ router.get('/pricing/lookup', async (req, res) => {
 });
 
 /** Replace a property's price list. Optionally re-price its vacant houses to match. */
-router.put('/properties/:id/pricing', requireRole('admin', 'landlord'), async (req, res) => {
+router.put('/properties/:id/pricing', requirePermission('pricing.edit'), async (req, res) => {
   const b = parse(
     z.object({
       rules: z

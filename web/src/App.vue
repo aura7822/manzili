@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Icon from './components/Icon.vue';
 import Toasts from './components/Toasts.vue';
-import { canManage, initials, logout, session } from './api.js';
+import { hasPermission, initials, logout, session } from './api.js';
 import { startLive, stopLive } from './live.js';
 import { nav } from './router.js';
 import { getLanguage, setLanguage, t } from './i18n.js';
@@ -12,20 +12,21 @@ const route = useRoute();
 const bare = computed(() => route.meta.public);
 
 const links = computed(() => [
-  ['/', t('controlPanel'), 'dashboard', t('panel')],
-  ['/units', t('units'), 'units', t('units')],
-  ['/tenants', t('tenants'), 'tenants', t('tenants')],
-  ...(canManage()
-    ? [['/broadcast', 'Broadcast', 'broadcast', 'Send'], ['/archives', 'Archives', 'archive', 'Archive'], ['/logs', t('logs'), 'logs', t('logs')]]
-    : []),
+  ...(hasPermission('dashboard.view') ? [['/', t('controlPanel'), 'dashboard', t('panel')]] : []),
+  ...(hasPermission('units.view') ? [['/units', t('units'), 'units', t('units')]] : []),
+  ...(hasPermission('tenants.view') ? [['/tenants', t('tenants'), 'tenants', t('tenants')]] : []),
+  ...(hasPermission('broadcast.view') ? [['/broadcast', 'Broadcast', 'broadcast', 'Send']] : []),
+  ...(hasPermission('archives.view') ? [['/archives', 'Archives', 'archive', 'Archive']] : []),
+  ...(hasPermission('logs.view') ? [['/logs', t('logs'), 'logs', t('logs')]] : []),
 ]);
 
 const currentLang = computed(() => getLanguage());
 const toggleLanguage = () => setLanguage(currentLang.value === 'en' ? 'sw' : 'en');
 
 // One shared live connection for the whole signed-in app (keeps open pages fresh).
-watch(() => session.token, (t) => (t ? startLive() : stopLive()));
-onMounted(() => session.token && startLive());
+const shouldStream = () => hasPermission('dashboard.view') && session.user?.role !== 'caretaker';
+watch(() => session.token, (t) => (t && shouldStream() ? startLive() : stopLive()));
+onMounted(() => session.token && shouldStream() && startLive());
 onBeforeUnmount(stopLive);
 </script>
 

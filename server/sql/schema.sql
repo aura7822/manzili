@@ -34,6 +34,16 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Caretakers receive no access by default. Their grants and property assignments
+-- are provisioned by a landlord/admin and checked on every authenticated request.
+CREATE TABLE IF NOT EXISTS caretaker_access (
+  user_id      UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  manager_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  permissions  JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(permissions) = 'array'),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS properties (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_id     UUID NOT NULL REFERENCES users(id),
@@ -45,6 +55,14 @@ CREATE TABLE IF NOT EXISTS properties (
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS caretaker_properties (
+  user_id     UUID NOT NULL REFERENCES caretaker_access(user_id) ON DELETE CASCADE,
+  property_id UUID NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, property_id)
+);
+CREATE INDEX IF NOT EXISTS idx_caretaker_access_manager ON caretaker_access (manager_id);
+CREATE INDEX IF NOT EXISTS idx_caretaker_properties_property ON caretaker_properties (property_id);
 
 CREATE TABLE IF NOT EXISTS units (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query } from '../db.js';
 import { addClient } from '../services/events.js';
-import { requireRole } from '../middleware/auth.js';
+import { requirePermission } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
 import { emit } from '../services/events.js';
 import { recordManual } from '../services/payments.js';
@@ -12,7 +12,7 @@ import { propertyScope } from '../util/sql.js';
 import { isoDate, month, money, parse, positiveMoney, uuid } from '../util/validate.js';
 
 const router = Router();
-const manage = requireRole('admin', 'landlord');
+const manageFinance = requirePermission('finance.manage');
 
 const MAX_LOOKBACK_DAYS = 14;
 
@@ -57,7 +57,7 @@ const dashboardQuery = z.object({
   property_id: uuid.optional(),
 });
 
-router.get('/dashboard/summary', async (req, res) => {
+router.get('/dashboard/summary', requirePermission('dashboard.view'), async (req, res) => {
   const q = parse(dashboardQuery, req.query);
   const when = await resolveDate(q.date);
 
@@ -174,7 +174,7 @@ router.get('/dashboard/summary', async (req, res) => {
 });
 
 /** Latest successful rent payments as of the chosen day, newest first (the "live updates" feed). */
-router.get('/dashboard/live', async (req, res) => {
+router.get('/dashboard/live', requirePermission('dashboard.view'), async (req, res) => {
   const q = parse(dashboardQuery.extend({ limit: z.coerce.number().int().min(1).max(50).default(20) }), req.query);
   const when = await resolveDate(q.date);
 
@@ -208,7 +208,7 @@ router.get('/dashboard/live', async (req, res) => {
 });
 
 /** Manually set the maintenance spend for a property and month; it is deducted from net income. */
-router.put('/dashboard/maintenance-spend', manage, async (req, res) => {
+router.put('/dashboard/maintenance-spend', manageFinance, async (req, res) => {
   const b = parse(
     z.object({ property_id: uuid, month: month.optional(), amount: money, note: z.string().trim().max(300).optional() }),
     req.body
@@ -238,7 +238,7 @@ router.put('/dashboard/maintenance-spend', manage, async (req, res) => {
 });
 
 /** Record a cash/bank payment taken outside M-Pesa. */
-router.post('/transactions/manual', manage, async (req, res) => {
+router.post('/transactions/manual', manageFinance, async (req, res) => {
   const b = parse(
     z.object({
       invoice_id: uuid,
@@ -267,7 +267,7 @@ router.post('/transactions/manual', manage, async (req, res) => {
 });
 
 /** Server-Sent Events: pushes payment/vacate/etc. events to open dashboards. */
-router.get('/events', (req, res) => {
+router.get('/events', requirePermission('dashboard.view'), (req, res) => {
   res.set({
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache, no-transform',

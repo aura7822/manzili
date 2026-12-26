@@ -2,6 +2,9 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { query } from '../db.js';
 import { forbidden, unauthorized } from '../util/errors.js';
+import { hasPermission, requireAnyPermission, requirePermission } from './permissions.js';
+
+export { hasPermission, requireAnyPermission, requirePermission };
 
 export function signStaffToken(user) {
   return jwt.sign({ sub: user.id, role: user.role, typ: 'staff' }, config.jwtSecret, { expiresIn: '8h' });
@@ -31,7 +34,9 @@ export async function requireAuth(req, _res, next) {
   if (!payload) throw unauthorized();
 
   const { rows } = await query(
-    'SELECT id, email, full_name, role FROM users WHERE id = $1 AND is_active = TRUE',
+    `SELECT u.id, u.email, u.full_name, u.role, COALESCE(ca.permissions, '[]'::jsonb) AS permissions
+       FROM users u LEFT JOIN caretaker_access ca ON ca.user_id = u.id
+      WHERE u.id = $1 AND u.is_active = TRUE`,
     [payload.sub]
   );
   if (!rows[0]) throw unauthorized();

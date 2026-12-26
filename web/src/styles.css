@@ -130,6 +130,13 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; margin: 0;
 .check-row { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--ocean-deep); cursor: pointer; }
 .check-row:last-child { border-bottom: 0; }
 .check-row .grow { flex: 1; min-width: 0; }
+.permission-group { margin: 12px 0; padding: 10px 12px; background: var(--ocean); box-shadow: var(--inset); }
+.permission-group > strong { display: block; margin-bottom: 6px; color: var(--teal); }
+.permission-option { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; font-size: .9rem; }
+.permission-option input { flex: 0 0 22px; }
+.caretaker-list { margin-top: 20px; border-top: 1px solid var(--ocean-deep); padding-top: 10px; }
+.caretaker-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ocean-deep); }
+.caretaker-row small { display: block; }
 
 /* ---------- tables ---------- */
 .table-wrap { overflow-x: auto; }
