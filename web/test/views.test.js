@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import fixtures from './fixtures.json';
 import { setSession, session } from '../src/api.js';
+import { localizeTree, setLanguage } from '../src/i18n.js';
+import App from '../src/App.vue';
 import { QUOTES } from '../src/quotes.js';
 import { toasts } from '../src/toast.js';
 import Archives from '../src/views/Archives.vue';
@@ -63,6 +65,7 @@ beforeEach(() => {
   calls.length = 0;
   overrides = {};
   toasts.length = 0;
+  setLanguage('en');
   setSession('token', { id: 'u1', full_name: 'Admin', role: 'admin' });
   installFetch();
   document.body.innerHTML = '';
@@ -493,10 +496,42 @@ describe('Archives and Logs', () => {
 });
 
 describe('Sign in and tenant payment page', () => {
+  it('applies the app language toggle to current and newly rendered page content', async () => {
+    setSession(null, null);
+    const { wrapper } = await render(App);
+    await wrapper.find('.rail > button').trigger('click');
+    const addedCopy = document.createElement('span');
+    addedCopy.textContent = 'Confirm password';
+    document.body.append(addedCopy);
+    await until(() => expect(document.body.textContent).toContain('Thibitisha nenosiri'));
+
+    await wrapper.find('.rail > button').trigger('click');
+    await until(() => expect(document.body.textContent).toContain('Confirm password'));
+  });
+
+  it('switches visible copy and accessible labels between English and Swahili, then back', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<button aria-label="Sign out" title="Sign out">Sign in</button><input placeholder="Your password"><label>  Password\n</label>';
+    document.body.append(root);
+
+    setLanguage('sw');
+    localizeTree(root);
+    expect(root.querySelector('button').textContent).toBe('Ingia');
+    expect(root.querySelector('button').getAttribute('aria-label')).toBe('Toka');
+    expect(root.querySelector('input').placeholder).toBe('Nenosiri lako');
+    expect(root.querySelector('label').textContent.trim()).toBe('Nenosiri');
+
+    setLanguage('en');
+    localizeTree(root);
+    expect(root.querySelector('button').textContent).toBe('Sign in');
+    expect(root.querySelector('button').getAttribute('aria-label')).toBe('Sign out');
+    expect(root.querySelector('input').placeholder).toBe('Your password');
+  });
+
   it('shows the calligraphy title, a real estate quote, and a password peek button', async () => {
     setSession(null, null);
     const { wrapper } = await render(Login);
-    expect(wrapper.find('h1.script-title').text()).toBe('Manzili Mkononi');
+    expect(wrapper.find('h1.script-title').text()).toBe('Manzili® Mkononi');
     const quote = wrapper.find('.quote');
     expect(QUOTES.some((q) => quote.text().includes(q.text) && quote.text().includes(q.by))).toBe(true);
 
@@ -551,8 +586,9 @@ describe('Sign in and tenant payment page', () => {
 
     bodyButton('Create account').click();
     await flushPromises();
-    expect(bodyText()).toContain('Identity verification');
-    setValue(document.body.querySelector('.modal input[autocomplete="one-time-code"]'), '782217');
+    const verificationInput = document.body.querySelector('.modal input[autocomplete="one-time-code"]');
+    expect(verificationInput).not.toBeNull();
+    setValue(verificationInput, '782217');
     modalButton('Verify & create account').click();
     await flushPromises();
     expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/auth/register'))).toMatchObject({

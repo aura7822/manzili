@@ -3,7 +3,7 @@
 
 ### RELEASE NOTES 
 
-Release Version: v3.4.5-patch 3
+Release Version: v3.4.7-patch 3
 
 Release Date: November 7, 2026
 
@@ -11,7 +11,7 @@ Release Enviroment : Nightly Build
 
 Running: Node.js 20+ | PostgreSQL 14+ + Neon DB  | render | netlify
 
-Software Type : Opensource
+Software Type : FOSS
 
 <div align = 'center'>
 
@@ -41,7 +41,11 @@ Explicit CRUD ops and tweaks for property && tenants parameter aggregates
 
 ln10 scaffolding - Swahili linguistic telementary [experimental]
 
-Logic runtime flow revision
+Logic runtime Cascade revision
+
+Persistent db polling reducing sleeps
+
+Account creation reserved to the developer
 
 <div align = 'center'>
 
@@ -96,5 +100,13 @@ Set `REGISTRATION_VERIFICATION_CODE` in `server/.env` and your deployment's serv
 <div align='center'>
 <table><tr><td>🛈 Tip : Running Postgres locally insted of neon is also allowed, this is also recommended for executions since at times neon sleeps </td></tr></table></div>
 
+## Tasks
 
-## END OF THIS DOCUMENT!
+scan-qr payement integration
+
+tenant messaging [broadcasts]
+
+option II payement handing and updating
+
+
+## END OF RESOURCE

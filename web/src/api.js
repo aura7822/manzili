@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { getLanguage } from './i18n.js';
 
 const KEY = 'rent_session';
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
@@ -103,12 +104,13 @@ export async function api(path, { method = 'GET', body, payToken } = {}) {
 export const kes = (n) => `KES ${Number(n ?? 0).toLocaleString('en-KE', { maximumFractionDigits: 2 })}`;
 
 const asDate = (d) => (typeof d === 'string' && d.length === 10 ? new Date(`${d}T00:00:00`) : new Date(d));
+const dateLocale = () => (getLanguage() === 'sw' ? 'sw-KE' : 'en-KE');
 
 export const fmtDate = (d) =>
-  d ? asDate(d).toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+  d ? asDate(d).toLocaleDateString(dateLocale(), { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
 
 export const fmtDateTime = (d) =>
-  d ? asDate(d).toLocaleString('en-KE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+  d ? asDate(d).toLocaleString(dateLocale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
 
 export function ago(d, now = Date.now()) {
   const s = Math.max(0, Math.round((now - asDate(d).getTime()) / 1000));

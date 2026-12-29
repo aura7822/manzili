@@ -264,6 +264,7 @@ td small { display: block; color: var(--muted); }
 
 /* ---------- sign in ---------- */
 .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 20px 14px; }
+.public-language-toggle { position: fixed; z-index: 140; top: 14px; right: 14px; }
 .login-card { width: 100%; max-width: 520px; padding: 42px 36px; margin: 0; }
 .script-title { font-family: 'Great Vibes', 'Snell Roundhand', 'Segoe Script', 'Brush Script MT', cursive; font-size: clamp(2.3rem, 9vw, 3.2rem); line-height: 1.05; font-weight: 400; text-align: center; color: var(--cherry); margin: 0 0 14px; letter-spacing: 0; }
 .quote { margin: 0 0 24px; padding: 14px 16px; background: var(--singapore); box-shadow: var(--raise-sm); font-style: italic; text-align: center; }

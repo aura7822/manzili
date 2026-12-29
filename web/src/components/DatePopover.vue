@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Icon from './Icon.vue';
+import { useLanguage } from '../i18n.js';
 
 const props = defineProps({
   modelValue: { type: String, default: null }, // null = today
@@ -9,6 +10,8 @@ const props = defineProps({
   disabled: Boolean,
 });
 const emit = defineEmits(['update:modelValue']);
+const language = useLanguage();
+const dateLocale = computed(() => (language.value === 'sw' ? 'sw-KE' : 'en-KE'));
 
 const open = ref(false);
 const root = ref(null);
@@ -18,7 +21,7 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const view = ref(parse(props.modelValue ?? props.max));
 watch(open, (o) => { if (o) view.value = parse(props.modelValue ?? props.max); });
 
-const monthLabel = computed(() => view.value.toLocaleDateString('en-KE', { month: 'long', year: 'numeric' }));
+const monthLabel = computed(() => view.value.toLocaleDateString(dateLocale.value, { month: 'long', year: 'numeric' }));
 const firstOfView = computed(() => new Date(view.value.getFullYear(), view.value.getMonth(), 1));
 const canPrev = computed(() => iso(new Date(firstOfView.value.getFullYear(), firstOfView.value.getMonth(), 0)) >= props.min);
 const canNext = computed(() => iso(new Date(firstOfView.value.getFullYear(), firstOfView.value.getMonth() + 1, 1)) <= props.max);
@@ -43,7 +46,7 @@ function pick(date) {
 }
 
 const label = computed(() =>
-  props.modelValue ? parse(props.modelValue).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }) : 'Today');
+  props.modelValue ? parse(props.modelValue).toLocaleDateString(dateLocale.value, { day: 'numeric', month: 'short' }) : 'Today');
 
 const onDoc = (e) => { if (open.value && root.value && !root.value.contains(e.target)) open.value = false; };
 const onKey = (e) => { if (e.key === 'Escape') open.value = false; };
