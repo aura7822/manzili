@@ -8,6 +8,7 @@ export const config = {
   tz: env.TZ || 'Africa/Nairobi',
   databaseUrl: env.DATABASE_URL || 'postgres://rent:rent@localhost:5432/rent_dev',
   jwtSecret: env.JWT_SECRET || '',
+  registrationVerificationCode: env.REGISTRATION_VERIFICATION_CODE || '',
   publicUrl: (env.PUBLIC_URL || 'http://localhost:5173').replace(/\/$/, ''),
   corsOrigin: env.CORS_ORIGIN || 'http://localhost:5173',
   mpesa: {

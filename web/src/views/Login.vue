@@ -20,6 +20,10 @@ const showRegister = ref(false);
 const registerName = ref('');
 const registerEmail = ref('');
 const registerPassword = ref('');
+const registerConfirmPassword = ref('');
+const showRegisterPassword = ref(false);
+const registrationVerificationCode = ref('');
+const verificationRequired = ref(false);
 const registerError = ref('');
 const registerBusy = ref(false);
 
@@ -60,6 +64,10 @@ function closeRegister() {
   registerName.value = '';
   registerEmail.value = '';
   registerPassword.value = '';
+  registerConfirmPassword.value = '';
+  showRegisterPassword.value = false;
+  registrationVerificationCode.value = '';
+  verificationRequired.value = false;
   registerError.value = '';
 }
 
@@ -67,18 +75,32 @@ async function submitRegister() {
   const fullName = registerName.value.trim();
   const emailAddress = registerEmail.value.trim();
   const newPassword = registerPassword.value;
-  if (!fullName || !emailAddress || !newPassword) {
-    registerError.value = 'Please fill in your name, email and password.';
+  if (!fullName || !emailAddress || !newPassword || !registerConfirmPassword.value) {
+    registerError.value = 'Please fill in your name, email and both password fields.';
     return;
   }
   if (newPassword.length < 8) {
     registerError.value = 'Choose a password with at least 8 characters.';
     return;
   }
+  if (newPassword !== registerConfirmPassword.value) {
+    registerError.value = 'The passwords do not match.';
+    return;
+  }
+  if (!verificationRequired.value) {
+    verificationRequired.value = true;
+    registerError.value = '';
+    return;
+  }
+  if (!/^\d{6}$/.test(registrationVerificationCode.value)) {
+    registerError.value = 'Enter the 6-digit identity verification code.';
+    return;
+  }
+
   registerBusy.value = true;
   registerError.value = '';
   try {
-    const { token, user } = await api('/auth/register', { method: 'POST', body: { full_name: fullName, email: emailAddress, password: newPassword } });
+    const { token, user } = await api('/auth/register', { method: 'POST', body: { full_name: fullName, email: emailAddress, password: newPassword, verification_code: registrationVerificationCode.value } });
     setSession(token, user);
     closeRegister();
     router.push('/');
@@ -141,14 +163,28 @@ async function submitRegister() {
         <input v-model="registerEmail" type="email" autocomplete="email" placeholder="you@example.com" @keyup.enter="submitRegister" />
       </label>
       <label class="field">Password
-        <input v-model="registerPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" @keyup.enter="submitRegister" />
+        <span class="input-wrap" style="display: block">
+          <input v-model="registerPassword" :type="showRegisterPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="At least 8 characters" @keyup.enter="submitRegister" />
+          <button type="button" class="eye" :aria-label="showRegisterPassword ? 'Hide account password' : 'Show account password'" :aria-pressed="showRegisterPassword" @click="showRegisterPassword = !showRegisterPassword">
+            <Icon :name="showRegisterPassword ? 'eyeoff' : 'eye'" :size="20" />
+          </button>
+        </span>
       </label>
+      <label class="field">Confirm password
+        <input v-model="registerConfirmPassword" :type="showRegisterPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="Enter your password again" @keyup.enter="submitRegister" />
+      </label>
+      <div v-if="verificationRequired" class="verification-step">
+        <p>Identity verification: enter the 6-digit code provided by the account owner.</p>
+        <label class="field">Verification code
+          <input v-model="registrationVerificationCode" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" @keyup.enter="submitRegister" />
+        </label>
+      </div>
       <p v-if="registerError" class="banner error" role="alert">{{ registerError }}</p>
     </div>
     <footer>
       <button class="btn" @click="closeRegister">Cancel</button>
       <button class="btn primary" :disabled="registerBusy" @click="submitRegister">
-        {{ registerBusy ? 'Creating...' : 'Create account' }}
+        {{ registerBusy ? 'Creating...' : verificationRequired ? 'Verify & create account' : 'Create account' }}
       </button>
     </footer>
   </Modal>

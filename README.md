@@ -72,13 +72,15 @@ For windows, execute in power shell and run the ```neon.pssc``` script
 
 
 ```bash
-cp server/.env.example server/.env     # edit DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
+cp server/.env.example server/.env     # edit DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, REGISTRATION_VERIFICATION_CODE
 pnpm run install:all
 pnpm run migrate                        # creates/upgrades tables (safe to re-run)
 pnpm run seed                           # creates the admin user
 pnpm run dev:server                     # API on http://localhost:3000
 pnpm run dev:web                        # app on http://localhost:5173
 ```
+
+Set `REGISTRATION_VERIFICATION_CODE` in `server/.env` and your deployment's server environment to enable landlord sign-up. Keep the value private; the signup endpoint checks it server-side and rate-limits attempts. A fixed shared code only gates registration—it does not independently verify a person's identity. Use a private, rotated code for any deployed environment.
 
 
 

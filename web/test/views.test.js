@@ -496,7 +496,7 @@ describe('Sign in and tenant payment page', () => {
   it('shows the calligraphy title, a real estate quote, and a password peek button', async () => {
     setSession(null, null);
     const { wrapper } = await render(Login);
-    expect(wrapper.find('h1.script-title').text()).toBe('My Property Management System');
+    expect(wrapper.find('h1.script-title').text()).toBe('Manzili Mkononi');
     const quote = wrapper.find('.quote');
     expect(QUOTES.some((q) => quote.text().includes(q.text) && quote.text().includes(q.by))).toBe(true);
 
@@ -533,12 +533,32 @@ describe('Sign in and tenant payment page', () => {
     setValue(inputs[0], 'New Owner');
     setValue(inputs[1], 'owner@example.com');
     setValue(inputs[2], 'securepass123');
+    setValue(inputs[3], 'different-password');
     bodyButton('Create account').click();
+    await flushPromises();
+    expect(bodyText()).toContain('passwords do not match');
+    expect(calls.some((c) => c.url.endsWith('/auth/register'))).toBe(false);
+
+    setValue(inputs[3], 'securepass123');
+    const showAccountPassword = document.body.querySelector('button[aria-label="Show account password"]');
+    showAccountPassword.click();
+    await flushPromises();
+    expect(inputs[2].type).toBe('text');
+    expect(inputs[3].type).toBe('text');
+    document.body.querySelector('button[aria-label="Hide account password"]').click();
+    await flushPromises();
+    expect(inputs[2].type).toBe('password');
+
+    bodyButton('Create account').click();
+    await flushPromises();
+    expect(bodyText()).toContain('Identity verification');
+    setValue(document.body.querySelector('.modal input[autocomplete="one-time-code"]'), '782217');
+    modalButton('Verify & create account').click();
     await flushPromises();
     expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/auth/register'))).toMatchObject({
       method: 'POST',
       url: expect.stringMatching(/\/auth\/register$/),
-      body: { full_name: 'New Owner', email: 'owner@example.com', password: 'securepass123' },
+      body: { full_name: 'New Owner', email: 'owner@example.com', password: 'securepass123', verification_code: '782217' },
     });
     expect(session.user.full_name).toBe('New Owner');
     expect(session.token).toBe('new-token');

@@ -268,6 +268,8 @@ td small { display: block; color: var(--muted); }
 .script-title { font-family: 'Great Vibes', 'Snell Roundhand', 'Segoe Script', 'Brush Script MT', cursive; font-size: clamp(2.3rem, 9vw, 3.2rem); line-height: 1.05; font-weight: 400; text-align: center; color: var(--cherry); margin: 0 0 14px; letter-spacing: 0; }
 .quote { margin: 0 0 24px; padding: 14px 16px; background: var(--singapore); box-shadow: var(--raise-sm); font-style: italic; text-align: center; }
 .quote cite { display: block; margin-top: .4rem; font-style: normal; font-weight: 800; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: #4d4b17; }
+.verification-step { margin: 14px 0; padding: 12px 14px; background: var(--singapore); box-shadow: var(--raise-sm); }
+.verification-step p { margin: 0 0 12px; color: #4d4b17; font-size: .9rem; }
 
 /* ---------- role picker ---------- */
 .role-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 14px; }

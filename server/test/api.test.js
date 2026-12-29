@@ -115,6 +115,17 @@ describe('schema bootstrap', () => {
 });
 
 describe('auth and friendly errors', () => {
+  it('requires the configured identity verification code to register a landlord', async () => {
+    const body = { full_name: 'New Landlord', email: 'new-landlord@test.com', password: 'secure-password', verification_code: '000000' };
+    const rejected = await api.call('POST', '/api/auth/register', { body });
+    assert.equal(rejected.status, 401);
+
+    const created = await api.call('POST', '/api/auth/register', { body: { ...body, verification_code: '782217' } });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.user.email, body.email);
+    assert.equal(created.data.user.role, 'landlord');
+  });
+
   it('rejects bad credentials and unauthenticated access with clear messages', async () => {
     const bad = await api.call('POST', '/api/auth/login', { body: { email: 'admin@test.com', password: 'nope' } });
     assert.equal(bad.status, 401);

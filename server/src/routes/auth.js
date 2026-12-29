@@ -2,10 +2,11 @@ import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
+import { config } from '../config.js';
 import { query } from '../db.js';
 import { requireAuth, signStaffToken } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
-import { conflict, unauthorized } from '../util/errors.js';
+import { conflict, HttpError, unauthorized } from '../util/errors.js';
 import { parse } from '../util/validate.js';
 
 const router = Router();
@@ -18,18 +19,34 @@ const loginLimiter = rateLimit({
   message: { message: 'Too many sign-in attempts. Please wait a few minutes and try again.' },
 });
 
+const registerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many account creation attempts. Please wait a few minutes and try again.' },
+});
+
 // Used to keep response time similar when the email does not exist.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 
-router.post('/register', loginLimiter, async (req, res) => {
-  const { full_name, email, password } = parse(
+router.post('/register', registerLimiter, async (req, res) => {
+  const { full_name, email, password, verification_code } = parse(
     z.object({
       full_name: z.string().trim().min(2).max(150),
       email: z.string().trim().email(),
       password: z.string().min(8).max(128),
+      verification_code: z.string().length(6).regex(/^\d{6}$/),
     }),
     req.body
   );
+
+  if (!/^\d{6}$/.test(config.registrationVerificationCode)) {
+    throw new HttpError(503, 'Account registration is not configured. Please contact the administrator.');
+  }
+  if (verification_code !== config.registrationVerificationCode) {
+    throw unauthorized('The identity verification code is not valid.');
+  }
 
   const { rows: existingRows } = await query('SELECT id FROM users WHERE lower(email) = lower($1)', [email]);
   if (existingRows[0]) {
