@@ -115,7 +115,7 @@ async function submitRegister() {
 <template>
   <div class="login-wrap">
     <div class="card login-card">
-      <h1 class="script-title">Manzili Mkononi</h1>
+      <h1 class="script-title">Manzili® Mkononi</h1>
       <blockquote class="quote">
         &ldquo;{{ quote.text }}&rdquo;
         <cite>{{ quote.by }}</cite>
@@ -155,7 +155,7 @@ async function submitRegister() {
 
   <Modal v-if="showRegister" title="Create landlord account" @close="closeRegister">
     <div class="modal-copy">
-      <p>Create a separate landlord account to keep your property portfolio and tenant records private.</p>
+      <p>🛈 Account-creation protocols are restricted to the Developer/Admin.Caretakers are only added by a landlord account</p>
       <label class="field">Full name
         <input v-model="registerName" type="text" autocomplete="name" placeholder="Your full name" @keyup.enter="submitRegister" />
       </label>
@@ -174,7 +174,7 @@ async function submitRegister() {
         <input v-model="registerConfirmPassword" :type="showRegisterPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="Enter your password again" @keyup.enter="submitRegister" />
       </label>
       <div v-if="verificationRequired" class="verification-step">
-        <p>Identity verification: enter the 6-digit code provided by the account owner.</p>
+        <p>security cascade : Enter code sent to developer email.</p>
         <label class="field">Verification code
           <input v-model="registrationVerificationCode" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" @keyup.enter="submitRegister" />
         </label>
