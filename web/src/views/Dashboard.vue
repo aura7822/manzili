@@ -248,7 +248,7 @@ async function saveSpend() {
 </script>
 
 <template>
-  <header class="page-head">
+  <header class="page-head dashboard-head">
     <div class="title-row">
       <div>
         <h1>Control Panel</h1>
@@ -267,7 +267,7 @@ async function saveSpend() {
     </div>
   </header>
 
-  <section class="card" style="padding: 16px 20px" aria-label="Properties">
+  <section class="card dashboard-properties" style="padding: 16px 20px" aria-label="Properties">
     <div class="chips">
       <button class="chip" :class="{ active: !propertyId }" :disabled="!booted" @click="selectProperty('')"><Icon name="home" :size="16" />All properties</button>
       <button v-for="p in properties" :key="p.id" class="chip" :class="{ active: propertyId === p.id }" @click="selectProperty(p.id)">
@@ -435,3 +435,20 @@ async function saveSpend() {
     </footer>
   </Modal>
 </template>
+
+<style scoped>
+.dashboard-head {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--singapore);
+}
+
+.dashboard-properties {
+  border-top: 1px solid var(--singapore);
+  border-left: 1px solid var(--singapore);
+}
+
+.bento > .tile {
+  border-top: 1px solid var(--singapore);
+  border-left: 1px solid var(--singapore);
+}
+</style>
